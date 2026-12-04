@@ -1,0 +1,25 @@
+# Build output (upload the installer to GitHub Releases instead)
+dist/
+installer/build/
+*.exe
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Personal files the app creates - never commit these
+settings.json
+snapshot.png
+log.txt
+show-window.flag
+instance.lock
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

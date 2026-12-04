@@ -1,0 +1,45 @@
+AULA Screen Sync
+================
+Makes your AULA keyboard's lights mirror your laptop screen, live.
+Works with: AULA HERO 68 HE, AULA F75 / F75 Pro.
+
+
+HOW TO INSTALL (about 5 minutes)
+--------------------------------
+1. Double-click "AULA Screen Sync Setup.exe".
+
+2. If Windows says "Windows protected your PC":
+   click "More info", then "Run anyway".
+   (This happens with small apps that aren't from a big company.)
+
+3. Click Next, then Install. Setup installs everything the app needs,
+   including Python if you don't have it yet. This needs internet.
+
+4. Click Finish. The app opens.
+
+
+FIRST USE
+---------
+1. Connect the keyboard:
+   - HERO 68 HE: with the USB-C cable (wireless won't work).
+   - F75 / F75 Pro: plug in its 2.4 GHz receiver and set the
+     keyboard's switch to 2.4G (the cable won't work for live lighting).
+2. Close the AULA web driver and any other keyboard software.
+3. Click "Test keyboard": the keys should go red, green, blue,
+   then each row a different colour, then a rainbow.
+4. Click "Start sync". Your keyboard now mirrors your screen.
+
+
+HOW TO UNINSTALL
+----------------
+Double-click "AULA Screen Sync Uninstaller.exe" and follow the steps.
+(Or use Windows Settings > Apps > AULA Screen Sync > Uninstall.)
+
+
+FULL GUIDE
+----------
+Open the "Instructions" folder and double-click "Start here.html".
+It opens in your web browser and explains every setting, the tray,
+starting with Windows, troubleshooting and uninstalling.
+
+Unofficial tool, not affiliated with AULA.
