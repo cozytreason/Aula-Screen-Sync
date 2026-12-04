@@ -25,13 +25,13 @@ How each setting works internally is explained in [HOW-IT-WORKS.md](HOW-IT-WORKS
 
 | In the app | Command line | Default | Options / range | What it does |
 |---|---|---|---|---|
-| Keyboard | `--keyboard` | auto | `auto`, `hero68`, `f75` | Which keyboard to drive. Auto-detect tries the HERO 68 HE, then the F75. |
+| Keyboard | `--keyboard` | auto | `auto`, `hero68`, `f75`, `f75max` | Which keyboard to drive. Auto-detect tries the HERO 68 HE, then the F75 Max, then the F75 / F75 Pro. |
 | Screen | `--monitor` | 1 | 1, 2, … | Which screen to mirror (1 = main). The app only shows this choice when there's more than one screen. |
 | Lighting | `--mode` | keys | `keys`, `average` | Per-key mirroring, or the whole keyboard in one average colour. |
 | Colour picking | `--style` | dominant | `dominant`, `average` | *Main colour*: each key shows the biggest colour family in its area (sharp). *Blend*: a weighted average (soft). |
 | Screen area | `--fit` | stretch | `stretch`, `follow`, `middle` | *Whole screen*, *Follow objects* (zooms in on the character or object that stands out), or *Middle strip* (keeps shapes in proportion). |
 | Smoothing | `--smoothing` | 0.25 | 0–0.9 | 0 reacts instantly. Higher means slower, smoother fades. |
-| Updates / second | `--fps` | 60 | 10–60 | Frame rate. The F75's radio caps it at about 20. |
+| Updates / second | `--fps` | 60 | 10–60 | Frame rate. The F75's radio caps it at about 20, and the F75 Max at about 25. |
 | Small objects | `--priority` | 4 | 1–12 | How easily colours beat white, grey or black backgrounds. At 4, a colour wins a key once it covers about ⅕ of it. |
 | Move left / right | `--shift` | 0 | −3–3 keys | Slides the picture across the keyboard (negative = left). The HERO 68 HE's −1 calibration is built in on top. |
 | Move up / down | `--shift-rows` | 0 | −2–2 rows | Slides the picture up or down (negative = up). |
@@ -86,6 +86,7 @@ The app and engine also run on Linux; the installer is Windows-only.
    ```
    SUBSYSTEM=="hidraw", ATTRS{idVendor}=="372e", ATTRS{idProduct}=="103e", MODE="0666"
    SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", ATTRS{idProduct}=="fa09", MODE="0666"
+   SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0c45", ATTRS{idProduct}=="800a", MODE="0666"
    ```
 3. Run `sudo udevadm control --reload-rules`, then unplug the keyboard (or receiver) and plug it back in.
 

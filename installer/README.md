@@ -36,7 +36,7 @@ The Windows installer and uninstaller are built with
 1. Update `APP_VERSION` in `src/AULA Screen Sync.pyw`, and `VERSION` / `VIProductVersion` in both `.nsi` files.
 2. Add an entry to `CHANGELOG.md`.
 3. Run `pytest`, then `python installer/build.py`.
-4. On GitHub: **Releases → Draft a new release**, tag it (e.g. `v1.5.0`), and attach `dist/AULA Screen Sync.zip`.
+4. On GitHub: **Releases → Draft a new release**, tag it (e.g. `v1.6.0`), and attach `dist/AULA Screen Sync.zip`.
 
 The installer isn't code-signed, so Windows SmartScreen shows "Windows
 protected your PC" until enough people have downloaded it. Signing needs a paid

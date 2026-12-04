@@ -6,8 +6,9 @@ Each key copies the colour of the matching part of the screen
 (Esc = top-left of the screen, arrow keys = bottom-right, and so on).
 
 Supported keyboards:
-  * AULA HERO 68 HE   - USB-C cable
+  * AULA HERO 68 HE    - USB-C cable
   * AULA F75 / F75 Pro - 2.4 GHz receiver or Bluetooth
+  * AULA F75 Max       - USB-C cable
 
 Talks to the keyboard directly with its live-colour command, so no OpenRGB
 or AULA software is needed. Nothing is written to the keyboard's memory:
@@ -15,6 +16,7 @@ stop the script and it returns to your saved lighting after a few seconds.
 
 Protocol credits (open-source reverse-engineering):
   HERO 68 HE: hero68-config (github.com/MeWeGo/hero68-config, MIT licence)
+  F75 Max:    aula75 (github.com/serpentcarcass/aula75, MIT licence)
   F75:        aula-f75 (github.com/RustamSheoran/aula-f75),
               omarchy-aula-f75 (github.com/Crucialjun/omarchy-aula-f75),
               open-aula (github.com/hachoangde13/open-aula)
@@ -508,6 +510,211 @@ def open_f75():
 
 
 # --------------------------------------------------------------------------- #
+# AULA F75 Max (different chip from the F75 / F75 Pro)
+# --------------------------------------------------------------------------- #
+# USB cable only. Commands are 64-byte feature reports (report id 0) on the
+# vendor interface with usage page 0xFF13:  [0x04, cmd, 0, 0, 0, 0, 0, 0, arg, 0...]
+# Each command is "set feature, wait 5 ms, get feature"; the reply echoes
+# 0x04 cmd and byte 3 is a status (0x01 OK, 0xFF busy -> resend once).
+#
+# Live frame = the real-time command the vendor's own "Real-time Lighting" /
+# "Music Rhythm" pages stream (nothing is stored):
+#   1. 04 20, arg 08          - must answer status 01, otherwise skip the frame
+#   2. 8 x 64 bytes (512)     - [led, r, g, b] records packed back to back, 2 ms apart
+#   3. 04 02                  - show it
+# Protocol and key layout: serpentcarcass/aula75 (MIT), reverse-engineered
+# from AULA's F75 Max driver.
+F75MAX_VID, F75MAX_PID = 0x0C45, 0x800A
+F75MAX_CMD_PAGE = 0xFF13
+F75MAX_VERIFIED_FIRMWARE = {0x0110}   # firmware the protocol was checked against
+
+# (light index, name, x, y, w, h) - from the vendor driver's layouts/rgb-keyboard.xml
+F75MAX_KEYS = [
+    (1, "Esc", 90, 28, 32, 30),
+    (2, "F1", 137, 28, 32, 30),
+    (3, "F2", 176, 28, 32, 30),
+    (4, "F3", 215, 28, 32, 30),
+    (5, "F4", 254, 28, 32, 30),
+    (6, "F5", 301, 28, 32, 30),
+    (7, "F6", 340, 28, 32, 30),
+    (8, "F7", 379, 28, 32, 30),
+    (9, "F8", 418, 28, 32, 30),
+    (10, "F9", 465, 28, 32, 30),
+    (11, "F10", 504, 28, 32, 30),
+    (12, "F11", 543, 28, 32, 30),
+    (13, "F12", 582, 28, 32, 30),
+    (19, "`", 90, 81, 32, 30),
+    (20, "1", 129, 81, 32, 30),
+    (21, "2", 168, 81, 32, 30),
+    (22, "3", 207, 81, 32, 30),
+    (23, "4", 246, 81, 32, 30),
+    (24, "5", 285, 81, 32, 30),
+    (25, "6", 324, 81, 32, 30),
+    (26, "7", 364, 81, 32, 30),
+    (27, "8", 403, 81, 32, 30),
+    (28, "9", 442, 81, 32, 30),
+    (29, "0", 481, 81, 32, 30),
+    (30, "-", 520, 81, 32, 30),
+    (31, "=", 559, 81, 32, 30),
+    (103, "Bksp", 598, 81, 71, 30),
+    (119, "Del", 675, 81, 32, 30),
+    (37, "Tab", 90, 119, 51, 30),
+    (38, "Q", 148, 119, 32, 30),
+    (39, "W", 187, 119, 32, 30),
+    (40, "E", 226, 119, 32, 30),
+    (41, "R", 265, 119, 32, 30),
+    (42, "T", 304, 119, 32, 30),
+    (43, "Y", 344, 119, 32, 30),
+    (44, "U", 383, 119, 32, 30),
+    (45, "I", 422, 119, 32, 30),
+    (46, "O", 461, 119, 32, 30),
+    (47, "P", 500, 119, 32, 30),
+    (48, "[", 539, 119, 32, 30),
+    (49, "]", 578, 119, 32, 30),
+    (67, "\\", 618, 119, 51, 30),
+    (118, "PgUp", 675, 119, 32, 30),
+    (55, "Caps", 90, 159, 60, 30),
+    (56, "A", 158, 159, 32, 30),
+    (57, "S", 197, 159, 32, 30),
+    (58, "D", 236, 159, 32, 30),
+    (59, "F", 275, 159, 32, 30),
+    (60, "G", 315, 159, 32, 30),
+    (61, "H", 354, 159, 32, 30),
+    (62, "J", 393, 159, 32, 30),
+    (63, "K", 432, 159, 32, 30),
+    (64, "L", 471, 159, 32, 30),
+    (65, ";", 510, 159, 32, 30),
+    (66, "'", 549, 159, 32, 30),
+    (85, "Enter", 588, 159, 81, 30),
+    (121, "PgDn", 675, 159, 32, 30),
+    (73, "LShift", 90, 197, 80, 30),
+    (74, "Z", 177, 197, 32, 30),
+    (75, "X", 216, 197, 32, 30),
+    (76, "C", 255, 197, 32, 30),
+    (77, "V", 295, 197, 32, 30),
+    (78, "B", 334, 197, 32, 30),
+    (79, "N", 373, 197, 32, 30),
+    (80, "M", 412, 197, 32, 30),
+    (81, ",", 451, 197, 32, 30),
+    (82, ".", 490, 197, 32, 30),
+    (83, "/", 530, 197, 32, 30),
+    (84, "RShift", 569, 197, 60, 30),
+    (101, "Up", 637, 197, 32, 30),
+    (120, "End", 675, 197, 32, 30),
+    (91, "Ctrl", 90, 237, 42, 30),
+    (92, "Win", 138, 237, 42, 30),
+    (93, "LAlt", 186, 237, 42, 30),
+    (94, "Space", 236, 237, 238, 30),
+    (95, "RAlt", 481, 237, 42, 30),
+    (96, "Fn", 530, 237, 42, 30),
+    (99, "Left", 598, 237, 32, 30),
+    (100, "Down", 637, 237, 32, 30),
+    (102, "Right", 675, 237, 32, 30),
+]
+
+
+class F75MaxEncoder(FrameEncoder):
+    """Full-colour frames: every key gets its own [led, r, g, b] record (no merging needed)."""
+
+    def __init__(self, colours=MAX_COLOURS):
+        super().__init__(colours)
+
+    def encode(self, colours):
+        body = bytearray()
+        for pos, c in colours:
+            r, g, b = (int(max(0, min(255, v))) for v in c)
+            body += bytes([pos, r, g, b])
+        body = body[:512]
+        return [bytes(body) + bytes(512 - len(body))]      # one 512-byte frame
+
+    def whole(self, r, g, b):
+        return self.encode([(k[0], (r, g, b)) for k in F75MAX_KEYS])
+
+    def idle(self):
+        return []
+
+
+class F75MaxDevice:
+    """
+    Wraps the F75 Max's command interface so the engine can simply call
+    write(frame): each 512-byte frame is sent as the header / data / show
+    sequence described above.
+    """
+
+    def __init__(self, dev, firmware=None):
+        self.dev = dev
+        self.firmware = firmware
+        self.busy = 0
+
+    def _packet(self, cmd, arg=0):
+        p = bytearray(65)                  # report id 0 + 64 bytes
+        p[1], p[2], p[9] = 0x04, cmd, arg
+        return bytes(p)
+
+    def _step(self, cmd, arg=0):
+        """set, 5 ms, get; resend once if the keyboard answers busy (0xFF)."""
+        reply = None
+        for _ in range(2):
+            self.dev.send_feature_report(self._packet(cmd, arg))
+            time.sleep(0.005)
+            r = list(self.dev.get_feature_report(0, 65))
+            reply = r[1:] if len(r) == 65 else r
+            if len(reply) < 4 or reply[0] != 0x04 or reply[1] != cmd:
+                raise KeyboardError(f"The F75 Max gave an unexpected reply ({bytes(reply[:4]).hex(' ')}).")
+            if reply[3] != 0xFF:
+                break
+        return reply
+
+    def write(self, frame):
+        if len(frame) != 512:
+            raise ValueError("F75 Max frames are 512 bytes")
+        if self._step(0x20, 0x08)[3] != 0x01:          # keyboard declined this frame
+            self._declined()
+            return 0
+        t0 = time.perf_counter()
+        for i in range(8):
+            self.dev.send_feature_report(b"\x00" + frame[i * 64:(i + 1) * 64])
+            time.sleep(0.002)
+        if time.perf_counter() - t0 > 0.1:
+            raise KeyboardError("The F75 Max frame took too long to send. Was it unplugged?")
+        if self._step(0x02)[3] == 0xFF:
+            self._declined()
+        else:
+            self.busy = 0
+        return len(frame)
+
+    def _declined(self):
+        self.busy += 1
+        if self.busy >= 30:
+            raise KeyboardError("The F75 Max kept declining live frames (nothing was stored).\n"
+                                "Close AULA's own software and try again.")
+
+    def close(self):
+        self.dev.close()
+
+
+def open_f75max():
+    found = hid.enumerate(F75MAX_VID, F75MAX_PID)
+    cmd = [d for d in found if d.get("usage_page", 0) == F75MAX_CMD_PAGE]
+    if not cmd:
+        raise KeyboardError("AULA F75 Max not found. Connect it with the USB-C cable "
+                            "(live lighting on the F75 Max needs the cable).")
+    names = " ".join(str(d.get("product_string") or "") for d in found)
+    if names.strip() and "F75" not in names.upper():
+        raise KeyboardError(f"Found an AULA keyboard with the F75 Max's USB IDs, but it reports "
+                            f"itself as \"{names.strip()}\".\nThat model (e.g. the S75 Pro) "
+                            "isn't supported yet.")
+    info = cmd[0]
+    dev = hid.device()
+    try:
+        dev.open_path(info["path"])
+    except (OSError, IOError) as e:
+        raise KeyboardError(f"Found the F75 Max but couldn't open it ({e}).\n"
+                            "Close AULA's driver software and any web configurator, then try again.")
+    return F75MaxDevice(dev, info.get("release_number"))
+
+
+# --------------------------------------------------------------------------- #
 # Keyboard models
 # --------------------------------------------------------------------------- #
 class Board:
@@ -556,25 +763,29 @@ BOARDS = {
     "f75": Board("f75", "AULA F75 / F75 Pro", "F75 Pro", F75_KEYS, open_f75,
                  lambda colours=MAX_COLOURS: F75Encoder(), max_fps=20,
                  how_to_connect="2.4 GHz receiver or Bluetooth"),
+    "f75max": Board("f75max", "AULA F75 Max", "F75 Max", F75MAX_KEYS, open_f75max,
+                    lambda colours=MAX_COLOURS: F75MaxEncoder(colours), max_fps=25,
+                    how_to_connect="USB-C cable"),
 }
 
 
 def detect_board(choice="auto"):
     """Open the chosen keyboard, or the first one found. Returns (board, device)."""
-    order = [choice] if choice in BOARDS else ["hero68", "f75"]
+    order = [choice] if choice in BOARDS else ["hero68", "f75max", "f75"]
     errors = []
     for bid in order:
         try:
             return BOARDS[bid], BOARDS[bid].open()
         except KeyboardError as e:
             msg = str(e)
-            if "couldn't open" in msg or "connected with the USB cable" in msg:
+            if "couldn't open" in msg or "connected with the USB cable" in msg or "reports itself" in msg:
                 raise                                   # found it, but something is wrong
             errors.append(msg)
     if len(order) == 1:
         raise KeyboardError(errors[0])
     raise KeyboardError("No supported keyboard found.\n\n"
                         "- AULA HERO 68 HE: connect it with the USB-C cable.\n"
+                        "- AULA F75 Max: connect it with the USB-C cable.\n"
                         "- AULA F75 / F75 Pro: plug in its 2.4 GHz receiver and set the "
                         "keyboard's switch to 2.4G (or use Bluetooth).")
 
@@ -1007,6 +1218,10 @@ class SyncEngine:
         self.board = board
         self.on_board(board)
         self.on_status(f"Connected: {board.name}")
+        fw = getattr(kb, "firmware", None)
+        if board.id == "f75max" and fw is not None and fw not in F75MAX_VERIFIED_FIRMWARE:
+            print(f"Note: F75 Max firmware {fw:#06x} hasn't been checked with this app yet "
+                  "(live frames are never stored, but please report how it works).")
         try:
             if test:
                 self._run_test(kb, board)
@@ -1171,10 +1386,11 @@ class SyncEngine:
 
 def main():
     ap = argparse.ArgumentParser(description="AULA Screen Sync: sync an AULA keyboard's RGB to your screen "
-                                              "(HERO 68 HE, F75 / F75 Pro).")
-    ap.add_argument("--keyboard", choices=["auto", "hero68", "f75"], default="auto",
+                                              "(HERO 68 HE, F75 / F75 Pro, F75 Max).")
+    ap.add_argument("--keyboard", choices=["auto", "hero68", "f75", "f75max"], default="auto",
                     help="Which keyboard (default: auto-detect). hero68 = AULA HERO 68 HE "
-                         "(USB cable); f75 = AULA F75 / F75 Pro (2.4 GHz receiver or Bluetooth)")
+                         "(USB cable); f75 = AULA F75 / F75 Pro (2.4 GHz receiver or Bluetooth); "
+                         "f75max = AULA F75 Max (USB cable)")
     ap.add_argument("--mode", choices=["keys", "average"], default="keys",
                     help="keys = each key mirrors its part of the screen (default); "
                          "average = whole keyboard one colour")

@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 APP_NAME = "AULA Screen Sync"
-APP_VERSION = "1.4"
+APP_VERSION = "1.5"
 _APPDATA = os.environ.get("APPDATA") or os.path.expanduser("~")
 DATA_DIR = os.path.join(_APPDATA, "AULA Screen Sync")
 OLD_DATA_DIR = os.path.join(_APPDATA, "HERO68 Screen Sync")      # name before 1.4
@@ -196,7 +196,8 @@ PICTURE_SLIDERS = [
 ]
 KEYBOARD_CHOICES = [("auto", "Auto-detect"),
                     ("hero68", "AULA HERO 68 HE"),
-                    ("f75", "AULA F75 / F75 Pro")]
+                    ("f75", "AULA F75 / F75 Pro"),
+                    ("f75max", "AULA F75 Max")]
 CHOICES = [
     ("mode", "Lighting", [("keys", "Per key"),
                           ("average", "Whole keyboard, one colour")],
@@ -486,7 +487,7 @@ class App:
         ttk.Label(right, text="PICTURE & MOTION", style="Head.TLabel").pack(anchor="w", pady=(0, 6))
         self._choice(right, "keyboard", "Keyboard", KEYBOARD_CHOICES,
                      "Which keyboard to light up. Auto-detect finds whichever is connected. "
-                     "HERO 68 HE: USB-C cable. F75 / F75 Pro: 2.4 GHz receiver or Bluetooth.")
+                     "HERO 68 HE and F75 Max: USB-C cable. F75 / F75 Pro: 2.4 GHz receiver or Bluetooth.")
         self._monitor_choice(right)
         for spec in CHOICES:
             self._choice(right, *spec)

@@ -9,7 +9,7 @@ Unicode true
 
 !define APP      "AULA Screen Sync"
 !define OLDAPP   "HERO68 Screen Sync"   ; name before 1.4
-!define VERSION  "1.4.0"
+!define VERSION  "1.5.0"
 !define REGKEY   "Software\Microsoft\Windows\CurrentVersion\Uninstall\AULAScreenSync"
 !define OLDKEY   "Software\Microsoft\Windows\CurrentVersion\Uninstall\HERO68ScreenSync"
 !define PIP_PKGS "hidapi mss pystray"
@@ -24,7 +24,7 @@ BrandingText "${APP} ${VERSION}"
 InstallDir "$LOCALAPPDATA\Programs\${APP}"   ; fallback if the registry entry is missing
 InstallButtonText "Uninstall"                ; the button that starts removing
 
-VIProductVersion "1.4.0.0"
+VIProductVersion "1.5.0.0"
 VIAddVersionKey "ProductName"     "${APP}"
 VIAddVersionKey "FileDescription" "${APP} Uninstaller"
 VIAddVersionKey "FileVersion"     "${VERSION}"

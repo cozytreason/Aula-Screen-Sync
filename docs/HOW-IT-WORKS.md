@@ -9,7 +9,7 @@ window, `src/AULA Screen Sync.pyw`, is a front end around it.
 
 ## The pipeline
 
-Up to 60 times a second (about 20 on the F75), the engine runs one frame:
+Up to 60 times a second (about 20 on the F75 and 25 on the F75 Max), the engine runs one frame:
 
 ```mermaid
 flowchart LR
@@ -54,7 +54,7 @@ flowchart LR
 
 `key_regions()` gives every key a rectangle (a "tile") of the screen:
 
-- **Rows:** keyboard rows are found from the key positions (5 on the HERO 68 HE, 6 on the F75), and each row gets an equal share of the screen height.
+- **Rows:** keyboard rows are found from the key positions (5 on the HERO 68 HE, 6 on the F75 and F75 Max), and each row gets an equal share of the screen height.
 - **Columns:** within a row, a key's tile runs from halfway to its left neighbour to halfway to its right neighbour. Wide keys like Space get wide tiles.
 - **No gaps:** every pixel belongs to exactly one key. An early version sampled only the middle of each key, which left unread bands between rows; objects in those bands vanished.
 - **Shift:** *Move left/right* and *Move up/down* slide all tiles by whole keys or rows. Each keyboard model can also carry a built-in calibration. The HERO 68 HE has −1 key, measured on a real keyboard.
@@ -107,14 +107,14 @@ Each keyboard is a `Board` in the `BOARDS` table:
 | Field | Meaning |
 |---|---|
 | `keys` | `(light index, name, x, y, w, h)` for every key, in the keyboard's own units |
-| `open()` | finds and opens the right USB/HID interface, or raises a friendly `KeyboardError` |
+| `open()` | finds and opens the right USB/HID interface, or raises a friendly `KeyboardError`. It returns anything with `write(packet)` and `close()`. The F75 Max returns a small wrapper (`F75MaxDevice`) that runs its command/reply handshake inside `write()` |
 | `make_encoder()` | turns key colours into packets (see [PROTOCOLS.md](PROTOCOLS.md)) |
-| `max_fps` | 60 on the HERO 68 HE (cable), 20 on the F75 (radio) |
+| `max_fps` | 60 on the HERO 68 HE (cable), 20 on the F75 (radio), 25 on the F75 Max (cable, command/reply handshake) |
 | `base_shift` | built-in left/right calibration, in keys |
 
 Rows, the keyboard's proportions and key spacing are all worked out from `keys`.
 
-**Auto-detect** tries the HERO 68 HE first, then the F75. If a keyboard is found but can't be used, the specific reason is shown instead of moving on, for example "in use by another program", or "F75 is on the cable, use the receiver".
+**Auto-detect** tries the HERO 68 HE, then the F75 Max, then the F75 / F75 Pro. If a keyboard is found but can't be used, the specific reason is shown instead of moving on, for example "in use by another program", or "F75 is on the cable, use the receiver".
 
 **Adding a model** means adding a `Board`. See [ADDING-A-KEYBOARD.md](ADDING-A-KEYBOARD.md).
 
@@ -155,4 +155,5 @@ Rows, the keyboard's proportions and key spacing are all worked out from `keys`.
 | Small objects disappeared | Gaps between row samples; whites dominating averages | Gap-free tiles, colour priority, Follow objects |
 | Objects showed a row too low | Windows display scaling skewed the capture | Make the process DPI-aware |
 | F75 over the cable | Its per-key command **saves to flash memory** | Live sync uses the 2.4 GHz real-time command instead |
+| F75 Max shares USB IDs with other models | AULA reuses `0C45:800A` (e.g. the S75 Pro) | Check the product string before sending anything |
 | Two copies running at once | Nothing stopped a second launch | Single-instance mutex |

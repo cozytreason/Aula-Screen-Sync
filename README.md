@@ -21,6 +21,7 @@
 |---|---|---|
 | **AULA HERO 68 HE** | USB-C cable | ✅ Tested on real hardware |
 | **AULA F75 / F75 Pro** | 2.4 GHz receiver (switch on **2.4G**) or Bluetooth | 🧪 Experimental: built from published protocol research, not yet tested on real hardware |
+| **AULA F75 Max** | USB-C cable | 🧪 Experimental: built from published protocol research, not yet tested on real hardware |
 
 The app finds whichever one is connected and shows its layout in the live preview. This is the F75 / F75 Pro:
 
@@ -99,7 +100,7 @@ pip install pytest
 pytest
 ```
 
-The tests check packet formats, checksums, frame-size limits and the screen-to-key mapping for both keyboards, without needing a keyboard.
+The tests check packet formats, checksums, frame-size limits and the screen-to-key mapping for every supported keyboard, without needing a keyboard.
 
 ## Credits
 
@@ -107,7 +108,8 @@ This builds on other people's reverse-engineering work. Thank you to
 [hero68-config](https://github.com/MeWeGo/hero68-config) (HERO 68 HE),
 [aula-f75](https://github.com/RustamSheoran/aula-f75),
 [omarchy-aula-f75](https://github.com/Crucialjun/omarchy-aula-f75) and
-[open-aula](https://github.com/hachoangde13/open-aula) (F75). Details are in
+[open-aula](https://github.com/hachoangde13/open-aula) (F75), and
+[aula75](https://github.com/serpentcarcass/aula75) (F75 Max). Details are in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Licence and disclaimer

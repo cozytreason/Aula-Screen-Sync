@@ -1,7 +1,7 @@
 AULA Screen Sync
 ================
 Makes your AULA keyboard's lights mirror your laptop screen, live.
-Works with: AULA HERO 68 HE, AULA F75 / F75 Pro.
+Works with: AULA HERO 68 HE, AULA F75 / F75 Pro, AULA F75 Max.
 
 
 HOW TO INSTALL (about 5 minutes)
@@ -21,7 +21,7 @@ HOW TO INSTALL (about 5 minutes)
 FIRST USE
 ---------
 1. Connect the keyboard:
-   - HERO 68 HE: with the USB-C cable (wireless won't work).
+   - HERO 68 HE or F75 Max: with the USB-C cable (wireless won't work).
    - F75 / F75 Pro: plug in its 2.4 GHz receiver and set the
      keyboard's switch to 2.4G (the cable won't work for live lighting).
 2. Close the AULA web driver and any other keyboard software.

@@ -6,7 +6,7 @@ Unicode true
 !include "FileFunc.nsh"
 
 !define APP      "AULA Screen Sync"
-!define VERSION  "1.4.0"
+!define VERSION  "1.5.0"
 !define REGKEY   "Software\Microsoft\Windows\CurrentVersion\Uninstall\AULAScreenSync"
 !define OLDKEY   "Software\Microsoft\Windows\CurrentVersion\Uninstall\HERO68ScreenSync"  ; before 1.4
 !define OLDAPP   "HERO68 Screen Sync"
@@ -21,7 +21,7 @@ SetCompressor /SOLID lzma
 ShowInstDetails show
 BrandingText "${APP} ${VERSION}"
 
-VIProductVersion "1.4.0.0"
+VIProductVersion "1.5.0.0"
 VIAddVersionKey "ProductName"     "${APP}"
 VIAddVersionKey "FileDescription" "${APP} Setup"
 VIAddVersionKey "FileVersion"     "${VERSION}"
@@ -33,13 +33,13 @@ VIAddVersionKey "LegalCopyright"  "Unofficial tool, not affiliated with AULA"
 !define MUI_ABORTWARNING
 
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${APP}"
-!define MUI_WELCOMEPAGE_TEXT "This makes your AULA keyboard's lights mirror your screen, live (AULA HERO 68 HE, AULA F75 / F75 Pro).$\r$\n$\r$\nSetup will:$\r$\n  - install Python if you don't have it yet (free, a few minutes)$\r$\n  - download the small add-ons the app needs$\r$\n  - add ${APP} to your Desktop and Start menu$\r$\n$\r$\nYou need an internet connection. No admin password is needed.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "This makes your AULA keyboard's lights mirror your screen, live (AULA HERO 68 HE, AULA F75 / F75 Pro, AULA F75 Max).$\r$\n$\r$\nSetup will:$\r$\n  - install Python if you don't have it yet (free, a few minutes)$\r$\n  - download the small add-ons the app needs$\r$\n  - add ${APP} to your Desktop and Start menu$\r$\n$\r$\nYou need an internet connection. No admin password is needed.$\r$\n$\r$\nClick Next to continue."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 
 !define MUI_FINISHPAGE_TITLE "${APP} is ready"
-!define MUI_FINISHPAGE_TEXT "Before you start:$\r$\n  1. Connect the keyboard: HERO 68 HE with the USB-C cable; F75 / F75 Pro with its 2.4 GHz receiver (switch on 2.4G).$\r$\n  2. Close the AULA web driver and any other keyboard software.$\r$\n  3. In the app, click 'Test keyboard', then 'Start sync'."
+!define MUI_FINISHPAGE_TEXT "Before you start:$\r$\n  1. Connect the keyboard: HERO 68 HE or F75 Max with the USB-C cable; F75 / F75 Pro with its 2.4 GHz receiver (switch on 2.4G).$\r$\n  2. Close the AULA web driver and any other keyboard software.$\r$\n  3. In the app, click 'Test keyboard', then 'Start sync'."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Open ${APP} now"
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp

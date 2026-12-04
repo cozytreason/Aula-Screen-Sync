@@ -17,6 +17,7 @@ import aula_screen_sync as s  # noqa: E402
 
 HERO = s.BOARDS["hero68"]
 F75 = s.BOARDS["f75"]
+F75MAX = s.BOARDS["f75max"]
 RNG = np.random.default_rng(1234)
 
 
@@ -44,13 +45,14 @@ def decode_groups(body):
 def test_layouts():
     assert len(HERO.keys) == 68 and HERO.n_rows == 5
     assert len(F75.keys) == 80 and F75.n_rows == 6
-    for board in (HERO, F75):
+    assert len(F75MAX.keys) == 80 and F75MAX.n_rows == 6
+    for board in (HERO, F75, F75MAX):
         ids = [k[0] for k in board.keys]
         assert len(ids) == len(set(ids)), "duplicate light index"
         assert all(0 <= i < 256 for i in ids)
 
 
-@pytest.mark.parametrize("board", [HERO, F75], ids=["hero68", "f75"])
+@pytest.mark.parametrize("board", [HERO, F75, F75MAX], ids=["hero68", "f75", "f75max"])
 def test_key_tiles_cover_screen_without_gaps(board):
     w, h = 320, 180
     cover = np.zeros((h, w), int)
@@ -140,3 +142,68 @@ def test_f75_frames_fit_radio_budget_and_send_every_lit_key():
 
 def test_f75_all_black_sends_idle():
     assert s.F75Encoder().encode([(k[0], (0, 0, 0)) for k in F75.keys]) == [s.f75_idle()]
+
+
+# --------------------------------------------------------------------------- #
+# F75 Max (USB cable, 64-byte feature reports, real-time command 04 20)
+# --------------------------------------------------------------------------- #
+class FakeF75Max:
+    """Answers feature reports like the keyboard: echo 04 <cmd>, byte 3 = status."""
+
+    def __init__(self, statuses=()):
+        self.sent, self.statuses, self.last = [], list(statuses), None
+
+    def send_feature_report(self, data):
+        self.sent.append(bytes(data))
+        self.last = bytes(data)
+
+    def get_feature_report(self, report_id, length):
+        status = self.statuses.pop(0) if self.statuses else 0x01
+        return [0, 0x04, self.last[2], 0, status] + [0] * 60
+
+    def close(self):
+        pass
+
+
+def command(cmd, arg=0):
+    """Reference from serpentcarcass/aula75 (proto.rs Cmd::packet), plus report id 0."""
+    p = [0] * 64
+    p[0], p[1], p[8] = 0x04, cmd, arg
+    return bytes([0] + p)
+
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    monkeypatch.setattr(s.time, "sleep", lambda _: None)
+
+
+def test_f75max_frame_packs_records_back_to_back():
+    frame = random_frame(F75MAX)
+    out = s.F75MaxEncoder().encode(frame)
+    assert len(out) == 1 and len(out[0]) == 512
+    expected = bytearray(512)
+    for n, (pos, (r, g, b)) in enumerate(frame):
+        expected[n * 4:n * 4 + 4] = bytes([pos, r, g, b])
+    assert out[0] == bytes(expected)
+
+
+def test_f75max_live_sequence(no_sleep):
+    dev = FakeF75Max()
+    frame = s.F75MaxEncoder().encode(random_frame(F75MAX))[0]
+    s.F75MaxDevice(dev).write(frame)
+    assert dev.sent[0] == command(0x20, 0x08)
+    assert dev.sent[1:9] == [b"\x00" + frame[i * 64:(i + 1) * 64] for i in range(8)]
+    assert dev.sent[9] == command(0x02)
+    assert len(dev.sent) == 10
+
+
+def test_f75max_declined_frame_sends_no_data(no_sleep):
+    dev = FakeF75Max(statuses=[0x00])
+    s.F75MaxDevice(dev).write(bytes(512))
+    assert dev.sent == [command(0x20, 0x08)]
+
+
+def test_f75max_busy_header_is_resent_once(no_sleep):
+    dev = FakeF75Max(statuses=[0xFF, 0x01])
+    s.F75MaxDevice(dev).write(bytes(512))
+    assert dev.sent[:2] == [command(0x20, 0x08)] * 2 and len(dev.sent) == 11

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.0
+- **AULA F75 Max support (experimental)**, over the USB-C cable, using the live real-time command AULA's own driver streams. Full colour: every key gets its own colour, with no merging. Keyboards that share the F75 Max's USB IDs (e.g. the S75 Pro) are recognised and refused.
+
 ## 1.4.0
 - **Renamed to AULA Screen Sync** (previously HERO68 Screen Sync). The installer replaces the old version and keeps your settings and Start with Windows choice.
 - Fixed `Open app.bat`, which skipped the `pyw` launcher.

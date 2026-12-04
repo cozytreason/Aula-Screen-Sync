@@ -43,7 +43,7 @@ for d in hid.enumerate():
 You need to know:
 - how a frame is split into packets (header, sequence numbers, totals),
 - the checksum, if any,
-- how colours are given: a full RGB array, or colour groups like the two keyboards supported now (see [PROTOCOLS.md](PROTOCOLS.md)), and
+- how colours are given: a full RGB array or one record per key (like the F75 Max), or colour groups (like the HERO 68 HE and F75); see [PROTOCOLS.md](PROTOCOLS.md), and
 - any limit on frame size or packets per frame.
 
 ## 4. What's the key layout?
@@ -84,7 +84,9 @@ BOARDS["newkb"] = Board("newkb", "AULA New Keyboard", "New Keyboard", NEWKB_KEYS
 ```
 
 Rows, proportions and key spacing are worked out from the key positions
-automatically. Then:
+automatically. If a frame needs more than plain writes (for example a command
+and reply handshake), `open_newkb()` can return a small wrapper object with
+`write(frame)` and `close()`, like `F75MaxDevice`. Then:
 
 1. **Auto-detect:** add the board's id to the `order` list in `detect_board()`.
 2. **App:** add it to `KEYBOARD_CHOICES` in `AULA Screen Sync.pyw`.
