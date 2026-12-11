@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 APP_NAME = "AULA Screen Sync"
-APP_VERSION = "1.5"
+APP_VERSION = "1.8.1"
 _APPDATA = os.environ.get("APPDATA") or os.path.expanduser("~")
 DATA_DIR = os.path.join(_APPDATA, "AULA Screen Sync")
 OLD_DATA_DIR = os.path.join(_APPDATA, "HERO68 Screen Sync")      # name before 1.4
@@ -36,6 +36,11 @@ if sys.stdout is None or sys.stderr is None:
     _log = open(LOG_FILE, "a", encoding="utf-8", buffering=1)
     sys.stdout = sys.stdout or _log
     sys.stderr = sys.stderr or _log
+try:                                   # if the app ever crashes hard, leave a trace in log.txt
+    import faulthandler
+    faulthandler.enable(sys.stderr)
+except Exception:
+    pass
 
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -100,6 +105,7 @@ def ensure_packages():
         tray_ok = False
     except Exception:
         tray_ok = True          # installed, but no tray on this system: nothing to install
+    import importlib.util
     if core_ok and tray_ok:
         return True
     win = tk.Tk()
@@ -125,7 +131,7 @@ def ensure_packages():
     threading.Thread(target=work, daemon=True).start()
     win.mainloop()
     if result.get("code") != 0 and core_ok:
-        return True             # only the tray packages failed: run without the tray option
+        return True             # only optional packages failed: run without the tray
     if result.get("code") != 0:
         r = tk.Tk(); r.withdraw()
         messagebox.showerror(APP_NAME, "Couldn't install the packages automatically.\n\n"
@@ -200,8 +206,8 @@ KEYBOARD_CHOICES = [("auto", "Auto-detect"),
                     ("f75max", "AULA F75 Max")]
 CHOICES = [
     ("mode", "Lighting", [("keys", "Per key"),
-                          ("average", "Whole keyboard, one colour")],
-     "Per key: each key mirrors its part of the screen. Whole keyboard: one average colour."),
+                          ("average", "Whole keyboard")],
+     "Per key: each key copies its part of the screen. Whole keyboard: one average colour."),
     ("style", "Colour picking", [("dominant", "Main colour (sharp)"),
                                  ("average", "Blend (soft)")],
      "Main colour: each key shows the biggest colour in its area, never a mix (sharp, distinct). Blend: softer."),
@@ -244,6 +250,8 @@ def load_settings():
         data["tray_tip_shown"] = bool(saved.get("tray_tip_shown", False))
     except Exception:
         pass
+    if data["sync"].get("mode") not in ("keys", "average"):
+        data["sync"]["mode"] = "keys"            # (older versions had other modes)
     return data
 
 
@@ -359,7 +367,7 @@ class Tray:
 # The app
 # --------------------------------------------------------------------------- #
 class App:
-    KB_SCALE = 0.76
+    KB_SCALE = 0.66
     KB_PAD = 10
 
     def __init__(self, root, autostart=False):
@@ -452,7 +460,7 @@ class App:
         self.kb_h = int(193 * self.KB_SCALE) + 2 * self.KB_PAD
         self.kb = tk.Canvas(outer, width=self.kb_w, height=self.kb_h, bg="#0d0e11",
                             highlightthickness=0)
-        self.kb.pack(pady=(10, 4))
+        self.kb.pack(pady=(8, 3))
         self.key_items = []
         self.preview_board = None
         self._draw_board(self._expected_board())
@@ -462,7 +470,7 @@ class App:
 
         # buttons
         btns = ttk.Frame(outer)
-        btns.pack(pady=(8, 10))
+        btns.pack(pady=(6, 8))
         self.start_btn = ttk.Button(btns, text="Start sync", style="Accent.TButton", command=self.toggle)
         self.start_btn.pack(side="left", padx=4)
         self.test_btn = ttk.Button(btns, text="Test keyboard", command=self.test)
@@ -496,7 +504,7 @@ class App:
 
         # bottom row: presets + options
         bottom = ttk.Frame(outer, style="Panel.TFrame", padding=(14, 10))
-        bottom.pack(fill="x", pady=(10, 0))
+        bottom.pack(fill="x", pady=(8, 0))
         ttk.Label(bottom, text="Preset", style="Panel.TLabel").pack(side="left")
         self.preset = ttk.Combobox(bottom, state="readonly", width=21, values=list(PRESETS))
         self.preset.set("Choose a preset...")
@@ -532,7 +540,7 @@ class App:
         self.hint = ttk.Label(outer, text="Hover over a setting to see what it does. "
                               "Changes apply instantly and are saved automatically.",
                               style="Hint.TLabel", wraplength=700)
-        self.hint.pack(fill="x", pady=(8, 0))
+        self.hint.pack(fill="x", pady=(6, 0))
 
     def _hover(self, widget, text):
         default = ("Hover over a setting to see what it does. "
@@ -799,7 +807,10 @@ class App:
         st = self.latest_stats if self.engine.running else {}
         if st.get("fps"):
             where = "following an object" if st.get("following") else f"capturing {st.get('screen', '')}"
-            self.stats_lbl.configure(text=f"{self.board_lbl_text}   |   {st['fps']:.0f} FPS   |   {where}")
+            ram = f"   |   {st['ram']:.0f} MB" if st.get("ram") else ""
+            saver = " (memory saver)" if st.get("memory_saver") else ""
+            self.stats_lbl.configure(text=f"{self.board_lbl_text}   |   {st['fps']:.0f} FPS   |   "
+                                          f"{where}{ram}{saver}")
         running = self.engine.running
         if self.status_msg:
             msg = self.status_msg
@@ -813,6 +824,11 @@ class App:
             else:
                 self.status_lbl.configure(text=msg if len(msg) < 70 else msg[:67] + "...",
                                           foreground=FG if running else MUTED)
+                if len(msg) >= 70:                       # too long for the header: show it all
+                    if self.tray and self.tray.icon is not None:
+                        self.tray.notify(msg)
+                    else:
+                        messagebox.showinfo(APP_NAME, msg)
         colour = OK if running else (BAD if self.engine.error else MUTED)
         self.status_dot.itemconfigure(self.dot, fill=colour)
         if getattr(self, "_was_running", False) != running:

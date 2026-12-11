@@ -32,6 +32,28 @@ flowchart LR
 - **Display scaling:** on Windows, the process first declares itself *DPI-aware*. Without that, Windows laptops running at 125–150% scaling hand back a scaled or cropped picture, and objects end up on the wrong rows.
 - **Sampling:** the frame is sampled down to about 320 pixels wide by taking every Nth pixel. That's plenty of detail for at most 80 keys, and it keeps each frame to a few milliseconds.
 
+### Memory saver
+
+The normal capture grabs the whole screen at full resolution and keeps only every
+Nth pixel. That's fast, but the full frame takes `width × height × 4` bytes:
+about 8 MB at 1080p, 14 MB at 1440p and 32 MB at 4K, sometimes twice over.
+
+Every few seconds the engine checks its own memory use (`process_memory_mb()`).
+If it goes over **100 MB** (`memory_limit`), it switches on **memory saver** for
+the rest of the session:
+
+- **Strips:** the screen is grabbed in horizontal strips of about 4 MB (`grab_banded()`), keeping only the downscaled pixels. Strip heights are multiples of the sampling step, so the result is **pixel-for-pixel identical** to the normal capture (there's a test for this).
+- **Fresh capture library:** the capture library is restarted, because it keeps an internal buffer as big as the largest grab so far.
+- **Release memory:** freed memory is handed back to the operating system.
+
+| Screen | Normal | With memory saver |
+|---|---|---|
+| 1920×1080 | ~61 MB | not needed |
+| 2560×1440 | ~80 MB | not needed |
+| 3840×2160 | ~103 MB (peaks ~135) | ~48 MB |
+
+Measured on Linux with a simulated keyboard. Windows numbers are similar.
+
 ### 2. Screen area
 
 | Mode | What it does |
@@ -157,3 +179,5 @@ Rows, the keyboard's proportions and key spacing are all worked out from `keys`.
 | F75 over the cable | Its per-key command **saves to flash memory** | Live sync uses the 2.4 GHz real-time command instead |
 | F75 Max shares USB IDs with other models | AULA reuses `0C45:800A` (e.g. the S75 Pro) | Check the product string before sending anything |
 | Two copies running at once | Nothing stopped a second launch | Single-instance mutex |
+| Sync stopped for good after an admin (UAC) prompt or the lock screen | Windows switches to a "secure desktop" that normal apps can't capture, so the screenshot failed and the error ended the sync | Capture failures pause the sync instead: the keyboard keeps its last colours (resent every second), the capture is restarted every ~2 s, and syncing resumes by itself |
+| Over 100 MB on 4K screens | Full-resolution frames (32 MB each), plus the capture library's cached buffer | Automatic memory saver: strip capture, then restart the capture library |

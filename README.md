@@ -40,6 +40,7 @@ Want another AULA model? See [Adding a keyboard](docs/ADDING-A-KEYBOARD.md).
 - **App with live preview**: sliders that apply instantly, presets, a test pattern, and snapshots.
 - **Tray mode, Start with Windows, single instance.**
 - **Never writes to the keyboard's memory**: stop syncing and your normal lighting comes back by itself.
+- **Light on RAM**: about 60 MB at 1080p and 80 MB at 1440p. On bigger screens an automatic memory saver keeps it under 100 MB (about 50 MB at 4K).
 - **Windows installer and uninstaller**: installs Python for you if needed.
 
 <p align="center">

@@ -6,7 +6,7 @@ Unicode true
 !include "FileFunc.nsh"
 
 !define APP      "AULA Screen Sync"
-!define VERSION  "1.5.0"
+!define VERSION  "1.8.1"
 !define REGKEY   "Software\Microsoft\Windows\CurrentVersion\Uninstall\AULAScreenSync"
 !define OLDKEY   "Software\Microsoft\Windows\CurrentVersion\Uninstall\HERO68ScreenSync"  ; before 1.4
 !define OLDAPP   "HERO68 Screen Sync"
@@ -21,7 +21,7 @@ SetCompressor /SOLID lzma
 ShowInstDetails show
 BrandingText "${APP} ${VERSION}"
 
-VIProductVersion "1.5.0.0"
+VIProductVersion "1.8.1.0"
 VIAddVersionKey "ProductName"     "${APP}"
 VIAddVersionKey "FileDescription" "${APP} Setup"
 VIAddVersionKey "FileVersion"     "${VERSION}"

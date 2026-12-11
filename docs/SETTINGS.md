@@ -27,7 +27,7 @@ How each setting works internally is explained in [HOW-IT-WORKS.md](HOW-IT-WORKS
 |---|---|---|---|---|
 | Keyboard | `--keyboard` | auto | `auto`, `hero68`, `f75`, `f75max` | Which keyboard to drive. Auto-detect tries the HERO 68 HE, then the F75 Max, then the F75 / F75 Pro. |
 | Screen | `--monitor` | 1 | 1, 2, … | Which screen to mirror (1 = main). The app only shows this choice when there's more than one screen. |
-| Lighting | `--mode` | keys | `keys`, `average` | Per-key mirroring, or the whole keyboard in one average colour. |
+| Lighting | `--mode` | keys | `keys`, `average` | *Per key* mirrors the screen; *Whole keyboard* shows one average colour. |
 | Colour picking | `--style` | dominant | `dominant`, `average` | *Main colour*: each key shows the biggest colour family in its area (sharp). *Blend*: a weighted average (soft). |
 | Screen area | `--fit` | stretch | `stretch`, `follow`, `middle` | *Whole screen*, *Follow objects* (zooms in on the character or object that stands out), or *Middle strip* (keeps shapes in proportion). |
 | Smoothing | `--smoothing` | 0.25 | 0–0.9 | 0 reacts instantly. Higher means slower, smoother fades. |
@@ -46,6 +46,7 @@ How each setting works internally is explained in [HOW-IT-WORKS.md](HOW-IT-WORKS
 | `--colours N` | 32 | Maximum colours per frame on the HERO 68 HE (1–32). |
 | `--snapshot` | – | Save `snapshot.png` (what's captured, with the key grid, and what's sent) next to the script. The app has a **Save snapshot** button for this. |
 | `--test` | – | Test pattern: whole keyboard red, green, blue, then each row a different colour, then a rainbow. |
+| `--memory-limit MB` | 100 | If the app uses more memory than this, memory saver switches on (same picture, captured in thin strips). `0` = never. |
 | `--quiet` | – | Don't print the frame-rate counter. |
 
 Examples:
@@ -68,6 +69,7 @@ Presets change only the settings listed. **Reset** restores every default, excep
 | Films (calm) | smoothing 0.55, 40 fps, white areas 0.15 |
 | Extra vivid | depth 2.0, light colours 1.0, white areas 0.1, brightness 0.85 |
 | Characters & sprites | Follow objects, soft edges 0.7, smoothing 0.1, small objects 6, white areas 0.2 |
+
 
 ## App options
 

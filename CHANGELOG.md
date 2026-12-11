@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.1
+- Fixed: syncing stopped for good whenever Windows showed an admin prompt ("Do you want to allow this app to make changes…"), the lock screen or Ctrl+Alt+Del. Windows hides those screens from all apps, so the sync now pauses: the keyboard keeps its last colours, the app shows *Paused*, and it carries on by itself once the prompt is gone.
+
+## 1.8.0
+- Removed the music visualizer added in 1.7 (Screen sync / Music visualizer switch, music effects, the sound listener and its packages). The app is back to screen sync only.
+- Saved settings from 1.7 are converted automatically: a music lighting mode becomes *Per key*.
+- Kept from 1.7: if the app ever crashes hard, a trace is written to `log.txt`; long status messages are shown in full in a pop-up.
+
+## 1.6.0
+- **Automatic memory saver.** If the app ever uses more than 100 MB (mostly on 4K and bigger screens), it switches by itself to capturing the screen in thin strips and restarts the capture library to free its full-size buffer. The picture is pixel-for-pixel identical. At 4K, memory drops from about 103 MB to about 48 MB, at the same frame rate. Screens up to 1440p never need it and work exactly as before.
+- The app shows its current memory use under the keyboard preview, plus "(memory saver)" when it's on.
+
 ## 1.5.0
 - **AULA F75 Max support (experimental)**, over the USB-C cable, using the live real-time command AULA's own driver streams. Full colour: every key gets its own colour, with no merging. Keyboards that share the F75 Max's USB IDs (e.g. the S75 Pro) are recognised and refused.
 

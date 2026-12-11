@@ -207,3 +207,92 @@ def test_f75max_busy_header_is_resent_once(no_sleep):
     dev = FakeF75Max(statuses=[0xFF, 0x01])
     s.F75MaxDevice(dev).write(bytes(512))
     assert dev.sent[:2] == [command(0x20, 0x08)] * 2 and len(dev.sent) == 11
+
+
+# --------------------------------------------------------------------------- #
+# Memory saver capture
+# --------------------------------------------------------------------------- #
+def test_memory_saver_capture_is_identical_to_normal_capture():
+    screen = RNG.integers(0, 256, (2160, 3840, 4), dtype=np.uint8)      # BGRA, 4K
+
+    class FakeCapture:
+        def __init__(self):
+            self.largest = 0
+
+        def grab(self, r):
+            part = screen[r["top"]:r["top"] + r["height"], r["left"]:r["left"] + r["width"]]
+            self.largest = max(self.largest, part.nbytes)
+            return part
+
+    for rect in (dict(left=0, top=0, width=3840, height=2160),
+                 dict(left=137, top=91, width=1001, height=777)):
+        for step in (1, 3, 6, 12):
+            cap = FakeCapture()
+            normal = screen[rect["top"]:rect["top"] + rect["height"],
+                            rect["left"]:rect["left"] + rect["width"]][::step, ::step, :3][:, :, ::-1]
+            saver = s.grab_banded(cap, rect, step)
+            assert np.array_equal(saver, normal.astype(np.float32))
+            assert cap.largest <= 4 * 2**20 + rect["width"] * 4 * step, "a strip was too big"
+
+
+def test_process_memory_is_measurable():
+    mb = s.process_memory_mb()
+    assert mb is None or 5 < mb < 4000
+
+
+# --------------------------------------------------------------------------- #
+# Admin prompt (UAC) / lock screen: Windows blocks screen capture for a while
+# --------------------------------------------------------------------------- #
+def test_sync_pauses_and_resumes_when_the_screen_is_blocked(monkeypatch):
+    import time
+    blocked = {"on": False}
+
+    class Shot:
+        def __init__(self, w, h):
+            self.a = np.zeros((h, w, 4), np.uint8)
+            self.a[:, : w // 2, 2] = 250                     # left half red
+
+        def __array__(self, dtype=None, copy=None):
+            return self.a
+
+    class Capture:
+        monitors = [{"left": 0, "top": 0, "width": 640, "height": 360}] * 2
+
+        def grab(self, m):
+            if blocked["on"]:
+                raise s.mss.exception.ScreenShotError("gdi32.GetDIBits() failed.")
+            return Shot(m["width"], m["height"])
+
+        def close(self):
+            pass
+
+    class Keyboard:
+        def __init__(self):
+            self.writes = []
+
+        def write(self, p):
+            self.writes.append(bytes(p))
+
+        def close(self):
+            pass
+
+    kb = Keyboard()
+    monkeypatch.setattr(s.mss, "MSS", Capture, raising=False)
+    monkeypatch.setattr(s, "detect_board", lambda choice: (HERO, kb))
+    status = []
+    e = s.SyncEngine(dict(s.DEFAULTS, fps=30), on_status=status.append)
+    e.start()
+    try:
+        time.sleep(0.6)
+        blocked["on"] = True                                 # admin prompt appears
+        time.sleep(0.3)
+        n = len(kb.writes)
+        time.sleep(2.3)
+        assert e.running and e.error is None                 # still going
+        assert len(kb.writes) > n                            # keeps the last colours lit
+        assert any(x.startswith("Paused") for x in status)
+        blocked["on"] = False                                # prompt answered
+        time.sleep(0.8)
+        assert status[-1] == "Syncing" and e.error is None
+    finally:
+        e.stop()

@@ -29,6 +29,8 @@ import argparse
 import signal
 import subprocess
 import sys
+import gc
+import os
 import threading
 import time
 import traceback
@@ -1125,12 +1127,75 @@ def soft_edges(colours, coverage, is_colour, amount):
     return colours * scale[:, None]
 
 
+def process_memory_mb():
+    """This process's memory use (working set / resident size) in MB, or None."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+
+            class PMC(ctypes.Structure):
+                _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                            ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                            ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+            c = PMC(); c.cb = ctypes.sizeof(PMC)
+            k32 = ctypes.windll.kernel32
+            k32.GetCurrentProcess.restype = wintypes.HANDLE
+            ok = ctypes.windll.psapi.GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb)
+            return c.WorkingSetSize / 2**20 if ok else None
+        with open("/proc/self/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2**20
+    except Exception:
+        return None
+
+
+def release_freed_memory():
+    """Hand memory that was freed back to the operating system right away."""
+    gc.collect()
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            k32 = ctypes.windll.kernel32
+            k32.GetProcessHeap.restype = ctypes.c_void_p
+            k32.HeapCompact(ctypes.c_void_p(k32.GetProcessHeap()), 0)
+        elif sys.platform.startswith("linux"):
+            import ctypes
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+
+
+def grab_banded(sct, rect, step, band_bytes=4 * 2**20):
+    """
+    Memory saver capture. Gives exactly the same result as
+        np.asarray(sct.grab(rect))[::step, ::step, :3][:, :, ::-1]
+    but grabs the screen in thin horizontal strips (about 4 MB each) and keeps
+    only the downscaled pixels, so memory no longer grows with screen size
+    (a 4K screen otherwise needs ~32 MB per frame).
+    """
+    L, T, W, H = rect["left"], rect["top"], rect["width"], rect["height"]
+    out = np.empty((-(-H // step), -(-W // step), 3), np.float32)
+    band = max(step, (band_bytes // (W * 4)) // step * step)    # rows per strip, a multiple of step
+    row = 0
+    for y in range(0, H, band):
+        h = min(band, H - y)
+        part = np.asarray(sct.grab({"left": L, "top": T + y, "width": W, "height": h}))
+        sub = part[::step, ::step, :3][:, :, ::-1]
+        out[row:row + sub.shape[0]] = sub
+        row += sub.shape[0]
+        del part, sub
+    return out
+
+
 DEFAULTS = dict(
     mode="keys", style="dominant", monitor=1, fps=60, smoothing=0.25,
     saturation=1.6, brightness=1.0, black_level=40, lift=0.45, white_level=0.25,
     depth=1.5, vivid=0.85, priority=4, detail=100, sharpness=0, shift=0,
     shift_rows=0, region=None, fit="stretch", colours=MAX_COLOURS, edges=0.6,
-    keyboard="auto",
+    keyboard="auto", memory_limit=100,
 )
 # settings that change which part of the screen each key reads
 _LAYOUT_KEYS = {"monitor", "region", "fit", "sharpness", "shift", "shift_rows"}
@@ -1174,6 +1239,7 @@ class SyncEngine:
         self.snapshot_path = None          # set to a file path to save one snapshot
         self.error = None
         self.board = None                  # the keyboard model found by run()
+        self._memory_saver = False         # set once the app has gone over memory_limit
         self.on_board = on_board or (lambda board: None)
 
     # ---- control -------------------------------------------------------
@@ -1293,8 +1359,22 @@ class SyncEngine:
         layout_key = None
         tracker = ObjectTracker(aspect=board.aspect)
         self._layout_dirty = True          # always set up the screen capture on (re)start
+        # Memory saver: switches on by itself if the app goes over memory_limit MB
+        # (big screens, e.g. 4K). Same picture, captured in thin strips instead.
+        low_memory = self._memory_saver          # stays on for the rest of the session
+        ram = process_memory_mb()
+        next_mem_check = time.perf_counter() + 0.5
 
-        with (mss.MSS() if hasattr(mss, "MSS") else mss.mss()) as sct:
+        shot = None
+        # Windows won't let normal apps see the screen while an admin prompt (UAC),
+        # the lock screen or Ctrl+Alt+Del is showing: the capture fails. Then the
+        # sync pauses (keyboard keeps its last colours) and carries on by itself.
+        blocked = 0                       # capture failures in a row
+        last_packets = None
+
+        new_capture = lambda: mss.MSS() if hasattr(mss, "MSS") else mss.mss()
+        sct = new_capture()
+        try:
             self.on_status("Syncing")
             while not self._stop.is_set():
                 t0 = time.perf_counter()
@@ -1314,25 +1394,62 @@ class SyncEngine:
                     regions = labels = None
                     screen_txt = f"{mon['width']}x{mon['height']}"
 
-                raw = np.asarray(sct.grab(mon))
-                shot = raw[::step, ::step, :3][:, :, ::-1].astype(np.float32)
-                if S["fit"] == "follow" and S["mode"] != "average":
-                    bx0, by0, bx1, by1 = tracker(shot, min(float(S["fps"]), board.max_fps))
-                    H, W = raw.shape[:2]
-                    X0, X1 = int(bx0 * W), max(int(bx1 * W), int(bx0 * W) + 16)
-                    Y0, Y1 = int(by0 * H), max(int(by1 * H), int(by0 * H) + 8)
-                    s2 = max(1, -(-(X1 - X0) // 320))            # ~320 px wide, from full-res pixels
-                    shot = raw[Y0:Y1:s2, X0:X1:s2, :3][:, :, ::-1].astype(np.float32)
-                elif S["fit"] == "middle":
-                    band = int(shot.shape[1] / board.aspect)
-                    top = max(0, (shot.shape[0] - band) // 2)
-                    shot = shot[top:top + band]
+                mode = "average" if S["mode"] == "average" else "keys"
+                try:
+                    if low_memory:
+                        raw = None
+                        shot = grab_banded(sct, mon, step)
+                    else:
+                        raw = np.asarray(sct.grab(mon))
+                        shot = raw[::step, ::step, :3][:, :, ::-1].astype(np.float32)
+                    if S["fit"] == "follow" and mode != "average":
+                        bx0, by0, bx1, by1 = tracker(shot, min(float(S["fps"]), board.max_fps))
+                        H, W = (raw.shape[:2] if raw is not None else (mon["height"], mon["width"]))
+                        X0, X1 = int(bx0 * W), max(int(bx1 * W), int(bx0 * W) + 16)
+                        Y0, Y1 = int(by0 * H), max(int(by1 * H), int(by0 * H) + 8)
+                        X1, Y1 = min(X1, W), min(Y1, H)
+                        s2 = max(1, -(-(X1 - X0) // 320))            # ~320 px wide, from full-res pixels
+                        if low_memory:
+                            shot = grab_banded(sct, {"left": mon["left"] + X0, "top": mon["top"] + Y0,
+                                                     "width": X1 - X0, "height": Y1 - Y0}, s2)
+                        else:
+                            shot = raw[Y0:Y1:s2, X0:X1:s2, :3][:, :, ::-1].astype(np.float32)
+                    elif S["fit"] == "middle":
+                        band = int(shot.shape[1] / board.aspect)
+                        top = max(0, (shot.shape[0] - band) // 2)
+                        shot = shot[top:top + band]
+
+                except Exception as e:      # screen not readable right now
+                    blocked += 1
+                    if blocked == 1:
+                        self.on_status("Paused: admin prompt or lock screen (resumes by itself)")
+                    if blocked % 8 == 0:        # ~every 2 s: start the capture afresh
+                        try:
+                            sct.close()
+                        except Exception:
+                            pass
+                        try:
+                            sct = new_capture()
+                            self._layout_dirty = True
+                        except Exception:
+                            pass                        # try again next time
+                    now = time.perf_counter()
+                    if last_packets is not None and now - last_send_time > 1.0:
+                        self._send(kb, last_packets)            # keep the last colours on
+                        last_send_time = now
+                    if blocked == 1 or blocked % 40 == 0:
+                        print(f"Screen capture paused ({type(e).__name__}: {e})")
+                    self._stop.wait(0.25)
+                    continue
+                if blocked:
+                    blocked = 0
+                    self.on_status("Syncing")
 
                 if (S["black_level"], S["priority"]) != layout_key:
                     picker = DominantColour(len(keys), S["black_level"], S["priority"])
                     layout_key = (S["black_level"], S["priority"])
 
-                if S["mode"] == "average":
+                if mode == "average":
                     target = np.repeat(shot.reshape(-1, 3).mean(axis=0)[None, :], len(keys), 0)
                 else:
                     if regions is None or labels is None or labels.size != shot.shape[0] * shot.shape[1]:
@@ -1347,8 +1464,9 @@ class SyncEngine:
 
                 target = enhance(target, S["saturation"], S["brightness"], S["black_level"],
                                  S["lift"], S["white_level"], S["vivid"], S["depth"])
-                if S["mode"] != "average" and S["style"] == "dominant":
+                if mode != "average" and S["style"] == "dominant":
                     target = soft_edges(target, picker.coverage, picker.is_colour, float(S["edges"]))
+
                 f = max(min(float(S["fps"]), board.max_fps), 1)   # the F75's radio is slower
                 # smoothing is defined per 1/30 s, so fades feel the same at any FPS
                 keep = float(np.clip(S["smoothing"], 0, 0.98)) ** (30 / f)
@@ -1356,16 +1474,30 @@ class SyncEngine:
                 out = current.round().clip(0, 255).astype(int)
 
                 now = time.perf_counter()
-                if self.snapshot_path and regions is not None:
+                if now >= next_mem_check:
+                    next_mem_check = now + 2.0
+                    ram = process_memory_mb()
+                    limit = float(S.get("memory_limit") or 0)
+                    if not low_memory and limit > 0 and ram is not None and ram > limit:
+                        low_memory = self._memory_saver = True
+                        raw = None
+                        # the capture library keeps a buffer as big as the largest grab so
+                        # far (a whole 4K frame); restart it so that buffer is freed too
+                        sct.close()
+                        sct = new_capture()
+                        release_freed_memory()
+                        self.on_status(f"Syncing (memory saver on: was using {ram:.0f} MB)")
+                if self.snapshot_path and regions is not None and shot is not None:
                     save_snapshot(self.snapshot_path, shot, regions, out, board)
                     self.on_status(f"Saved snapshot: {self.snapshot_path}")
                     self.snapshot_path = None
                 # resend at least every second so the keyboard doesn't fall back (~3 s timeout)
                 if last_sent is None or np.abs(out - last_sent).max() > 2 or now - last_send_time > 1.0:
-                    if S["mode"] == "average":
-                        self._send(kb, encoder.whole(*map(int, out[0])))
+                    if mode == "average":
+                        last_packets = list(encoder.whole(*map(int, out[0])))
                     else:
-                        self._send(kb, encoder.encode(zip(positions, out)))
+                        last_packets = list(encoder.encode(zip(positions, out)))
+                    self._send(kb, last_packets)
                     last_sent, last_send_time = out, now
                     sent += 1
 
@@ -1378,9 +1510,11 @@ class SyncEngine:
                     last_ui = now
                     self.on_frame(out, {"fps": fps, "sent_fps": sent_fps, "screen": screen_txt,
                                         "following": S["fit"] == "follow" and tracker.following,
-                                        "board": board.id})
+                                        "board": board.id, "ram": ram, "memory_saver": low_memory})
 
                 self._stop.wait(max(0.0, 1 / f - (time.perf_counter() - t0)))
+        finally:
+            sct.close()
         self.on_status("Stopped")
 
 
@@ -1446,6 +1580,9 @@ def main():
                          "follow = zoom in on whatever stands out (characters, sprites)")
     ap.add_argument("--colours", type=int, default=MAX_COLOURS,
                     help=f"Max different colours per frame, 1-{MAX_COLOURS} (default {MAX_COLOURS})")
+    ap.add_argument("--memory-limit", type=float, default=100,
+                    help="If the app uses more than this many MB, it switches on memory saver "
+                         "(same picture, captured in thin strips). Default 100; 0 = never")
     ap.add_argument("--quiet", action="store_true", help="Don't print the live FPS counter")
     ap.add_argument("--test", action="store_true",
                     help="Light the keyboard: whole board red/green/blue, each row a different "
